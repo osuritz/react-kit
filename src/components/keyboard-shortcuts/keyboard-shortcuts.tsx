@@ -61,6 +61,11 @@ export interface ShortcutCheatsheetProps {
   title?: React.ReactNode;
   /** Optional sub-heading rendered under the title. */
   description?: React.ReactNode;
+  /**
+   * Content between the heading and the list, such as a switch that turns
+   * shortcuts off. It stays in place while the list scrolls.
+   */
+  children?: React.ReactNode;
   /** Controlled open state. If omitted, the dialog manages its own state. */
   open?: boolean;
   /** Controlled-state change handler. */
@@ -436,6 +441,7 @@ export function ShortcutCheatsheet({
   shortcut = '?',
   title = 'Keyboard shortcuts',
   description,
+  children,
   open: controlledOpen,
   onOpenChange,
   className,
@@ -500,6 +506,7 @@ export function ShortcutCheatsheet({
               </Dialog.Description>
             ) : null}
           </header>
+          {children ? <div className="border-b border-border px-5 py-3">{children}</div> : null}
           <div className="max-h-[60vh] overflow-y-auto px-5 py-4">
             {groups.length === 0 ? (
               <p className="text-sm text-muted-foreground">No shortcuts registered.</p>

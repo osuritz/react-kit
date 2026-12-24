@@ -6,8 +6,8 @@
 // `tailwind.css` import.
 //
 // Optional peer: react-day-picker >=9.1 — required only if your schema
-// declares a `date` facet (transitively imported via builder-popover →
-// editors/date-editor).
+// passes `DateEditor` (editors/date-editor) to a facet's `renderEditor`.
+// Nothing here imports it.
 import * as React from 'react';
 import { Combobox } from '@base-ui/react/combobox';
 import { ChipStrip } from './chip-strip';
@@ -35,6 +35,8 @@ export interface SearchFacetsProps {
   value: Query;
   onChange: (next: Query) => void;
   placeholder?: string;
+  /** Accessible name of the text input. Defaults to `placeholder`, then "Search". */
+  inputLabel?: string;
   /** Caller classes for the root container. Merged with `tailwind-merge`. */
   className?: string;
   onSubmit?: (q: Query) => void;
@@ -63,7 +65,16 @@ export interface SearchFacetsProps {
  * actions, and you become responsible for rendering your own `<BuilderPopover>`.
  */
 export function SearchFacets(props: SearchFacetsProps): React.JSX.Element {
-  const { schema, value, onChange, placeholder, className, onSubmit, renderBuilderTrigger } = props;
+  const {
+    schema,
+    value,
+    onChange,
+    placeholder,
+    inputLabel,
+    className,
+    onSubmit,
+    renderBuilderTrigger,
+  } = props;
 
   const api = useSearchFacets({ schema, value, onChange });
 
@@ -229,6 +240,7 @@ export function SearchFacets(props: SearchFacetsProps): React.JSX.Element {
         <ChipStrip
           api={api}
           placeholder={placeholder}
+          inputLabel={inputLabel}
           onChipClick={handleChipClick}
           onSubmitEmpty={onSubmit ? handleSubmitEmpty : undefined}
           inputRef={inputRef}
