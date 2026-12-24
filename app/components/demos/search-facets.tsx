@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import 'react-day-picker/style.css';
 import { SearchFacets } from '#components/search-facets/search-facets.tsx';
+import { DateEditor } from '#components/search-facets/editors/date-editor.tsx';
 import type { FacetSchema, Query } from '#components/search-facets/grammar/types.ts';
 import { queryToString } from '#components/search-facets/grammar/stringify.ts';
 
@@ -32,7 +33,13 @@ const schema: FacetSchema = [
     ops: ['gte', 'lte', 'range'],
     unit: 'bytes',
   },
-  { name: 'after', type: 'date', label: 'After', ops: ['gte'] },
+  {
+    name: 'after',
+    type: 'date',
+    label: 'After',
+    ops: ['gte'],
+    renderEditor: (props) => <DateEditor {...props} />,
+  },
 ];
 
 export function SearchFacetsDemo() {

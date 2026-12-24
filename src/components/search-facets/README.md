@@ -20,7 +20,8 @@ Copy these files into your project (e.g. `src/components/search-facets/`):
 - `search-facets.tsx` — top-level `<SearchFacets/>`
 - `chip-strip.tsx` — internal: chip strip + input
 - `builder-popover.tsx` — internal: anchored builder form
-- `editors/{boolean,enum,string,number,date}-editor.tsx` — per-type value editors
+- `editors/{boolean,enum,string,number,date-text}-editor.tsx` — per-type value editors
+- `editors/date-editor.tsx` — _(optional)_ calendar for `date` facets
 - `grammar/{types.ts,parse.ts,stringify.ts,partial.ts}` — pure grammar layer
 - `use-search-facets.ts` — internal state hook
 - `use-query-param-sync.ts` — _(optional)_ URL persistence helper
@@ -28,7 +29,7 @@ Copy these files into your project (e.g. `src/components/search-facets/`):
 - _(optional)_ this README
 
 The other files in this directory (`package.json`, `tsconfig.json`,
-`vitest.config.ts`, `vitest.setup.ts`, `*.test.tsx`, `grammar/*.test.ts`) are
+`vitest.config.ts`, `vitest.setup.ts`, every `*.test.ts` and `*.test.tsx`) are
 the **verification harness** — they live alongside the drop-in so `npm test`
 works here, but they're not part of what you copy into your app.
 
@@ -48,16 +49,16 @@ Peer requirements:
   [`shadcn/tailwind.css`](https://ui.shadcn.com/docs/tailwind-v4) or run
   `npx shadcn init` once. Without these tokens the component renders
   unstyled (no background on the popups, no chip colors, etc.).
-- `react-day-picker` (≥ 9.1) — **only required if your schema declares any
-  `date` facet.** Delete `editors/date-editor.tsx` if you don't use dates,
-  and the peer drops away.
+- `react-day-picker` (≥ 9.1) — **only if you copy `editors/date-editor.tsx`**
+  and pass it to a `date` facet. Nothing else imports it.
 
 ## Quick start
 
 ```tsx
-import 'react-day-picker/style.css'; // only if you use date facets
+import 'react-day-picker/style.css'; // only if you use the calendar
 import { useState } from 'react';
 import { SearchFacets } from './components/search-facets/search-facets';
+import { DateEditor } from './components/search-facets/editors/date-editor'; // optional
 import type { FacetSchema, Query } from './components/search-facets/grammar/types';
 
 const schema: FacetSchema = [
@@ -67,7 +68,12 @@ const schema: FacetSchema = [
   { name: 'has', type: 'boolean', values: ['attachment', 'star'] },
   { name: 'label', type: 'enum', values: [{ value: 'spam' }, { value: 'inbox' }] },
   { name: 'size', type: 'number', ops: ['gte', 'lte', 'range'] },
-  { name: 'after', type: 'date', ops: ['gte'] },
+  {
+    name: 'after',
+    type: 'date',
+    ops: ['gte'],
+    renderEditor: (props) => <DateEditor {...props} />,
+  },
 ];
 
 export function MailFilter() {
@@ -98,7 +104,7 @@ Facet types and the values they accept:
 | `enum`    | `{kind:"literal",raw:<one of facet.values[].value>}` | each entry can carry an optional `label`               |
 | `string`  | `{kind:"literal",raw:<text>}`                        | `allowWildcard` enables `*`; consumer interprets       |
 | `number`  | `literal`/`compare`/`range`, gated by `facet.ops`    | `eq` is omitted when `ops === ["eq"]` (uses `literal`) |
-| `date`    | same shape as `number`; values are ISO `YYYY-MM-DD`  | requires the `react-day-picker` peer                   |
+| `date`    | same shape as `number`; values are ISO `YYYY-MM-DD`  | text input, or a calendar through `renderEditor`       |
 
 What's **out** of v1 (and why):
 
@@ -114,15 +120,16 @@ What's **out** of v1 (and why):
 
 ### `<SearchFacets>` props
 
-| Prop                   | Type                                    | Required | Default        |
-| ---------------------- | --------------------------------------- | -------- | -------------- |
-| `schema`               | `FacetSchema`                           | yes      | —              |
-| `value`                | `Query`                                 | yes      | —              |
-| `onChange`             | `(next: Query) => void`                 | yes      | —              |
-| `placeholder`          | `string`                                | no       | —              |
-| `className`            | `string`                                | no       | —              |
-| `onSubmit`             | `(q: Query) => void`                    | no       | —              |
-| `renderBuilderTrigger` | `(api: BuilderTriggerApi) => ReactNode` | no       | default button |
+| Prop                   | Type                                    | Required | Default                        |
+| ---------------------- | --------------------------------------- | -------- | ------------------------------ |
+| `schema`               | `FacetSchema`                           | yes      | —                              |
+| `value`                | `Query`                                 | yes      | —                              |
+| `onChange`             | `(next: Query) => void`                 | yes      | —                              |
+| `placeholder`          | `string`                                | no       | —                              |
+| `inputLabel`           | `string`                                | no       | `placeholder`, then `"Search"` |
+| `className`            | `string`                                | no       | —                              |
+| `onSubmit`             | `(q: Query) => void`                    | no       | —                              |
+| `renderBuilderTrigger` | `(api: BuilderTriggerApi) => ReactNode` | no       | default button                 |
 
 `className` is merged with the component's defaults via `tailwind-merge`,
 so caller-provided classes win. For deeper restyling, the component
@@ -174,6 +181,18 @@ const schema: FacetSchema = [
 ];
 ```
 
+### Date facets
+
+The calendar is not built in, so that a schema without dates does not pull in
+`react-day-picker`. Pass it to each `date` facet:
+
+```tsx
+{ name: 'after', type: 'date', renderEditor: (props) => <DateEditor {...props} /> }
+```
+
+Without a `renderEditor`, a `date` facet is edited as text in the query's own
+grammar (`>=2026-01-31`, `2026-01-01..2026-01-31`), and a warning is logged once.
+
 ## Testing this drop-in
 
 The harness ships a Vitest setup so you can verify before copying:
@@ -209,12 +228,12 @@ hook contract.
 - **Negation is a first-class chip state** with a toggle affordance and a
   distinct visual treatment (a `cva` variant on the chip swaps to
   `bg-destructive/10 text-destructive`). Schemas can opt out per-facet
-  with `negatable: false`.
+  with `negatable: false`, which also removes the toggle from the chip.
 - **Styling follows the shadcn idiom.** Tailwind utilities are applied
   inline via a local `cn()` (`clsx` + `tailwind-merge`), and the component
   reads from the standard shadcn theme tokens — no separate CSS file, no
   prefixed `--search-facets-*` variables. To restyle: pass a `className`
   to the root, edit the file, or override with descendant selectors via
   the `data-slot` attributes.
-- **`react-day-picker` is an optional peer.** If your schema doesn't declare
-  a `date` facet, delete `editors/date-editor.tsx` and the peer drops out.
+- **`react-day-picker` is an optional peer.** Only `editors/date-editor.tsx`
+  imports it, and only your schema imports that file.

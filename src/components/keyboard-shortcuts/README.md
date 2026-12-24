@@ -208,6 +208,7 @@ in-progress sequences.
 | `shortcut`     | `string \| string[] \| false` | `"?"`                  |
 | `title`        | `ReactNode`                   | `"Keyboard shortcuts"` |
 | `description`  | `ReactNode`                   | —                      |
+| `children`     | `ReactNode`                   | —                      |
 | `open`         | `boolean`                     | uncontrolled           |
 | `onOpenChange` | `(open: boolean) => void`     | —                      |
 | `className`    | `string`                      | —                      |
@@ -218,6 +219,9 @@ Lists every registered action with a `shortcut`, grouped by
 last). The cheatsheet self-registers a `system.cheatsheet` action under
 the "Help" group so its own binding shows up in the listing — pass
 `shortcut={false}` to suppress that.
+
+`children` go between the heading and the list, for a control such as a switch
+that turns shortcuts off (through each action's `enabled`).
 
 Disabled rows (where `action.enabled?.() === false` at the time the
 cheatsheet renders) get `aria-disabled` and `opacity-50`. They're still

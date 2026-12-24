@@ -10,6 +10,7 @@
 import { useState } from 'react';
 import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
 import { describe, expect, test, vi } from 'vitest';
 import { SearchFacets } from './search-facets';
 import type { FacetSchema, Query } from './grammar/types';
@@ -90,14 +91,16 @@ describe('a11y — accessible names', () => {
     // The chip root is labeled for SR users so the whole chip reads as one
     // unit on enter; the inner edit button repeats the same content with
     // an "Edit filter:" prefix so click-targets are unambiguous.
-    expect(screen.getByRole('button', { name: 'Edit filter: from is bob' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'from:bob, Edit filter: from is bob' })
+    ).toBeInTheDocument();
   });
 
   test("negated chip uses 'is NOT' in its accessible label", () => {
     const initial = parseQuery('-label:spam', schema).ast;
     render(<Controlled initial={initial} />);
     expect(
-      screen.getByRole('button', { name: 'Edit filter: label is NOT spam' })
+      screen.getByRole('button', { name: '-label:spam, Edit filter: label is NOT spam' })
     ).toBeInTheDocument();
   });
 
@@ -304,25 +307,42 @@ describe('a11y — form embedding', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
-  test('non-negatable facet still presents the negate toggle but it does not change AST', () => {
-    const initial: Query = {
-      clauses: [
-        {
-          facet: 'fixed',
-          negated: false,
-          value: { kind: 'literal', raw: 'x' },
-        },
-      ],
-      freeText: '',
-    };
-    const onValue = vi.fn();
-    render(<Controlled initial={initial} onValue={onValue} />);
-    // A button is still present (visual symmetry) but firing it is a
-    // no-op at the AST level — verified separately, here we just lock
-    // that the accessible name still distinguishes state on init.
-    const toggle = screen.getByRole('button', { name: 'Negate filter' });
-    expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(toggle);
-    expect(onValue).not.toHaveBeenCalled();
+  test('a non-negatable facet has no negate button; the chip can still be edited and removed', () => {
+    const initial = parseQuery('fixed:x from:bob', schema).ast;
+    render(<Controlled initial={initial} />);
+    // Only the chip of `from` has the button.
+    expect(screen.getAllByRole('button', { name: 'Negate filter' })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: /edit filter: fixed is x/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /remove filter fixed is x/i })).toBeInTheDocument();
+  });
+});
+
+describe('a11y — input name', () => {
+  test.each([
+    [{ inputLabel: 'Filter jobs', placeholder: 'Search...' }, 'Filter jobs'],
+    [{ placeholder: 'Search mail...' }, 'Search mail...'],
+    [{ placeholder: undefined }, 'Search'],
+    [{ placeholder: '' }, 'Search'],
+  ])('%o names the input "%s"', (props, name) => {
+    render(<Controlled {...props} />);
+    expect(screen.getByRole('combobox')).toHaveAttribute('aria-label', name);
+  });
+});
+
+describe('a11y — axe', () => {
+  // Off by default in axe, and the one that catches a chip whose name lacks its text.
+  // jsdom has no layout, so contrast is not checked here.
+  const options = {
+    rules: {
+      'label-content-name-mismatch': { enabled: true },
+      'color-contrast': { enabled: false },
+    },
+  };
+
+  test('no finding in the input and its chips', async () => {
+    const initial = parseQuery('from:"alice cooper" -label:spam size:>=10 fixed:x', schema).ast;
+    const { container } = render(<Controlled initial={initial} placeholder={undefined} />);
+    const { violations } = await axe.run(container, options);
+    expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
   });
 });

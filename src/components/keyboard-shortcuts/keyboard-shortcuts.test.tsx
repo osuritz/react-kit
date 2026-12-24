@@ -641,6 +641,46 @@ describe('ShortcutCheatsheet', () => {
     expect(flippedRow.className).toContain('opacity-50');
   });
 
+  it('shows children above the list; a switch there turns shortcuts off at once', async () => {
+    const user = userEvent.setup();
+    const onRun = vi.fn();
+    function Shell() {
+      const [on, setOn] = React.useState(true);
+      return (
+        <ActionsProvider>
+          <ShortcutsProvider mac={false}>
+            <Register
+              id="go.row"
+              shortcut="x"
+              label="Go row"
+              group="Test"
+              enabled={() => on}
+              onRun={onRun}
+            />
+            <ShortcutCheatsheet mac={false} shortcut={false} open>
+              <label>
+                <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} />
+                Use shortcuts
+              </label>
+            </ShortcutCheatsheet>
+          </ShortcutsProvider>
+        </ActionsProvider>
+      );
+    }
+    render(<Shell />);
+
+    const box = await screen.findByRole('checkbox', { name: 'Use shortcuts' });
+    const row = screen.getByText('Go row').closest('li')!;
+    expect(box.compareDocumentPosition(row)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    dispatchKey({ key: 'x' });
+    expect(onRun).toHaveBeenCalledTimes(1);
+    await user.click(box);
+    expect(row).toHaveAttribute('aria-disabled', 'true');
+    dispatchKey({ key: 'x' });
+    expect(onRun).toHaveBeenCalledTimes(1);
+  });
+
   it('does not self-register a binding when shortcut={false}', () => {
     function Probe() {
       const { getById } = useActions();

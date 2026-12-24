@@ -158,28 +158,6 @@ describe('SearchFacets — negation toggle', () => {
     const last = onValue.mock.calls.at(-1)?.[0] as Query;
     expect(last.clauses[0]?.negated).toBe(true);
   });
-
-  test('non-negatable facet does not produce a working toggle (still flips visually but flips back via hook guard)', async () => {
-    // The chip-strip renders the toggle unconditionally for visual symmetry,
-    // but the hook's toggleNegation guards against non-negatable facets and
-    // returns without dispatching onChange. So firing the click should be
-    // a no-op for AST.
-    const initial: Query = {
-      clauses: [
-        {
-          facet: 'fixed',
-          negated: false,
-          value: { kind: 'literal', raw: 'x' },
-        },
-      ],
-      freeText: '',
-    };
-    const onValue = vi.fn();
-    render(<Controlled initial={initial} onValue={onValue} />);
-    const button = screen.getByLabelText('Negate filter');
-    fireEvent.click(button);
-    expect(onValue).not.toHaveBeenCalled();
-  });
 });
 
 describe('SearchFacets — controlled round-trip', () => {

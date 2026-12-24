@@ -13,7 +13,7 @@ import { BooleanEditor } from './editors/boolean-editor';
 import { EnumEditor } from './editors/enum-editor';
 import { StringEditor } from './editors/string-editor';
 import { NumberEditor } from './editors/number-editor';
-import { DateEditor } from './editors/date-editor';
+import { DateTextEditor } from './editors/date-text-editor';
 import { cn } from './lib/cn';
 
 export interface BuilderPopoverProps {
@@ -36,10 +36,10 @@ export interface BuilderPopoverProps {
 
 /**
  * Pick the right editor for a given facet definition. `def.renderEditor`
- * always wins; otherwise we dispatch on `def.type`. The `date` branch
- * statically imports `react-day-picker` via `DateEditor`; drop a date
- * facet from your schema and remove `editors/date-editor.tsx` to drop
- * the peer.
+ * always wins; otherwise we dispatch on `def.type`. The calendar editor is
+ * never imported here, so `react-day-picker` stays out of the bundle unless
+ * the schema passes `DateEditor` in through `renderEditor`. Without it, a
+ * `date` facet gets a plain text input and a console warning.
  */
 function renderEditor(def: FacetDef, editorProps: EditorProps) {
   if (def.renderEditor) return def.renderEditor(editorProps);
@@ -53,7 +53,7 @@ function renderEditor(def: FacetDef, editorProps: EditorProps) {
     case 'number':
       return <NumberEditor {...editorProps} facet={def} />;
     case 'date':
-      return <DateEditor {...editorProps} />;
+      return <DateTextEditor {...editorProps} />;
   }
 }
 

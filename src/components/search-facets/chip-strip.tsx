@@ -10,6 +10,8 @@ import type { ChipModel } from './grammar/types';
 export interface ChipStripProps {
   api: UseSearchFacets;
   placeholder?: string;
+  /** Accessible name of the text input. */
+  inputLabel?: string;
   onChipClick?: (index: number) => void;
   onSubmitEmpty?: () => void;
   inputRef?: React.RefObject<HTMLInputElement | null>;
@@ -59,7 +61,7 @@ function chipAccessibleLabel(chip: ChipModel, kind: 'edit' | 'filter'): string {
  * combobox value array.
  */
 export function ChipStrip(props: ChipStripProps): React.JSX.Element {
-  const { api, placeholder, onChipClick, onSubmitEmpty, inputRef } = props;
+  const { api, placeholder, inputLabel, onChipClick, onSubmitEmpty, inputRef } = props;
 
   const handleInputChange = React.useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -109,7 +111,11 @@ export function ChipStrip(props: ChipStripProps): React.JSX.Element {
       {api.chips.map((chip) => {
         const id = `${chip.index}::${clauseToString(chip.clause)}`;
         const filterLabel = chipAccessibleLabel(chip, 'filter');
-        const editLabel = chipAccessibleLabel(chip, 'edit');
+        const chipText = clauseToString(chip.clause);
+        // The name starts with the visible text, so that speech input finds the
+        // button by what is on screen (WCAG 2.5.3 Label in Name).
+        const editLabel = `${chipText}, ${chipAccessibleLabel(chip, 'edit')}`;
+        const negatable = chip.facetDef?.negatable !== false;
         return (
           <Combobox.Chip
             key={id}
@@ -119,20 +125,22 @@ export function ChipStrip(props: ChipStripProps): React.JSX.Element {
             aria-label={filterLabel}
             className={chipVariants({ negated: chip.clause.negated })}
           >
-            <button
-              type="button"
-              data-slot="search-facets-chip-negate"
-              aria-label={chip.clause.negated ? 'Remove negation' : 'Negate filter'}
-              aria-pressed={chip.clause.negated}
-              className={chipIconButton}
-              onClick={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                api.toggleNegation(chip.index);
-              }}
-            >
-              {chip.clause.negated ? '+' : '−'}
-            </button>
+            {negatable ? (
+              <button
+                type="button"
+                data-slot="search-facets-chip-negate"
+                aria-label={chip.clause.negated ? 'Remove negation' : 'Negate filter'}
+                aria-pressed={chip.clause.negated}
+                className={chipIconButton}
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  api.toggleNegation(chip.index);
+                }}
+              >
+                {chip.clause.negated ? '+' : '−'}
+              </button>
+            ) : null}
             <button
               type="button"
               data-slot="search-facets-chip-label"
@@ -147,7 +155,7 @@ export function ChipStrip(props: ChipStripProps): React.JSX.Element {
                 if (onChipClick) onChipClick(chip.index);
               }}
             >
-              {clauseToString(chip.clause)}
+              {chipText}
             </button>
             <Combobox.ChipRemove
               data-slot="search-facets-chip-remove"
@@ -172,6 +180,7 @@ export function ChipStrip(props: ChipStripProps): React.JSX.Element {
           'placeholder:text-muted-foreground'
         )}
         placeholder={placeholder}
+        aria-label={inputLabel ?? (placeholder || 'Search')}
         value={api.inputValue}
         onChange={handleInputChange}
         onKeyDown={handleKeyDown}
